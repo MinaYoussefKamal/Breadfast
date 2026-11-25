@@ -1,5 +1,6 @@
 import os
 import re
+import secrets
 import socket
 import sqlite3
 import threading
@@ -15,9 +16,12 @@ DB_PATH = BASE_DIR / "cafeteria.db"
 # Business rules (named constants instead of magic numbers / inline literals)
 MAX_QUANTITY_PER_ITEM = 20
 MAX_NAME_LENGTH = 80
+MAX_NOTES_LENGTH = 240
 DEFAULT_STATUS = "Placed"
 KITCHEN_STATUSES = ("Preparing", "Ready", "Completed")
+ORDER_STATUSES = (DEFAULT_STATUS,) + KITCHEN_STATUSES
 PICKUP_PLACES = ("Main Cafeteria", "Library Kiosk", "Faculty Building")
+PAYMENT_METHODS = ("Pay at counter", "Campus card")
 TIME_PATTERN = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")  # HH:MM, 24-hour
 DEFAULT_PORT = 5000
 
@@ -31,6 +35,15 @@ SEED_MENU = [
     ("Bottled Water", "Cold bottled water", 10.00, "💧", 1),
     ("Chocolate Muffin", "Soft chocolate muffin", 28.00, "🧁", 0),
 ]
+
+MENU_IMAGES = {
+    "Cheese Sandwich": "images/menu/cheese-sandwich.jpg",
+    "Chicken Sandwich": "images/menu/chicken-sandwich.jpg",
+    "French Fries": "images/menu/french-fries.jpg",
+    "Fresh Juice": "images/menu/fresh-juice.jpg",
+    "Bottled Water": "images/menu/bottled-water.jpg",
+    "Chocolate Muffin": "images/menu/chocolate-muffin.jpg",
+}
 
 
 # --------------------------------------------------------------------------
@@ -66,8 +79,11 @@ def init_db():
                 student_name TEXT NOT NULL,
                 pickup_time TEXT NOT NULL,
                 pickup_place TEXT NOT NULL,
+                payment_method TEXT NOT NULL DEFAULT 'Pay at counter',
+                notes TEXT NOT NULL DEFAULT '',
                 total REAL NOT NULL,
                 status TEXT NOT NULL DEFAULT '{DEFAULT_STATUS}',
+                tracking_token TEXT UNIQUE,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
 
@@ -80,6 +96,14 @@ def init_db():
                 unit_price REAL NOT NULL
             );
         """)
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(orders)")}
+        if "tracking_token" not in columns:
+            db.execute("ALTER TABLE orders ADD COLUMN tracking_token TEXT")
+        order_columns = {row["name"] for row in db.execute("PRAGMA table_info(orders)")}
+        if "payment_method" not in order_columns:
+            db.execute("ALTER TABLE orders ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'Pay at counter'")
+        if "notes" not in order_columns:
+            db.execute("ALTER TABLE orders ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
         count = db.execute("SELECT COUNT(*) FROM menu_items").fetchone()[0]
         if count == 0:
             db.executemany(
@@ -102,10 +126,93 @@ class OrderError(Exception):
         self.status = status
 
 
+class MenuService:
+    """Encapsulates menu queries used by the HTTP layer."""
+
+    def list_items(self, db):
+        return [
+            {**dict(row), "image": MENU_IMAGES.get(row["name"])}
+            for row in db.execute("SELECT * FROM menu_items ORDER BY id").fetchall()
+        ]
+
+    def update_availability(self, db, item_id, available):
+        return db.execute(
+            "UPDATE menu_items SET available = ? WHERE id = ?",
+            (int(available), item_id),
+        )
+
+
+class OrderService:
+    """Owns order creation and kitchen-facing order operations."""
+
+    def create(self, db, data):
+        details = parse_pickup_details(data)
+        quantities = parse_cart(data.get("items", []))
+        by_id = load_menu_items(db, quantities)
+        return save_order(db, details, quantities, by_id)
+
+    def list(self, db):
+        orders = db.execute("SELECT * FROM orders ORDER BY id DESC").fetchall()
+        items = db.execute(
+            "SELECT order_id, item_name, quantity, unit_price "
+            "FROM order_items ORDER BY id"
+        ).fetchall()
+        items_by_order = {}
+        for item in items:
+            items_by_order.setdefault(item["order_id"], []).append(
+                {key: item[key] for key in ("item_name", "quantity", "unit_price")}
+            )
+        return [self._with_items(order, items_by_order) for order in orders]
+
+    def track(self, db, tracking_token):
+        order = db.execute(
+            "SELECT id, student_name, pickup_time, pickup_place, total, status, created_at, notes "
+            "FROM orders WHERE tracking_token = ?",
+            (tracking_token,),
+        ).fetchone()
+        if order is None:
+            raise OrderError("Order tracking link is invalid or expired.", status=404)
+        items = db.execute(
+            "SELECT item_name, quantity, unit_price FROM order_items "
+            "WHERE order_id = ? ORDER BY id",
+            (order["id"],),
+        ).fetchall()
+        return {
+            **dict(order),
+            "items": [
+                {**dict(item), "image": MENU_IMAGES.get(item["item_name"])}
+                for item in items
+            ],
+        }
+
+    @staticmethod
+    def _with_items(order, items_by_order):
+        result = dict(order)
+        result.pop("tracking_token", None)
+        result["items"] = items_by_order.get(order["id"], [])
+        return result
+
+    def update_status(self, db, order_id, status):
+        if status not in KITCHEN_STATUSES:
+            raise OrderError("Choose " + ", ".join(KITCHEN_STATUSES) + ".")
+        cursor = db.execute(
+            "UPDATE orders SET status = ? WHERE id = ?", (status, order_id)
+        )
+        if cursor.rowcount == 0:
+            raise OrderError("Order not found.", status=404)
+        return status
+
+
+menu_service = MenuService()
+order_service = OrderService()
+
+
 def parse_pickup_details(data):
     student_name = str(data.get("student_name", "")).strip()
     pickup_time = str(data.get("pickup_time", "")).strip()
     pickup_place = str(data.get("pickup_place", "")).strip()
+    payment_method = str(data.get("payment_method", "Pay at counter")).strip()
+    notes = str(data.get("notes", "")).strip()
 
     if not student_name or not pickup_time or not pickup_place:
         raise OrderError("Name, pickup time, and pickup place are required.")
@@ -115,7 +222,11 @@ def parse_pickup_details(data):
         raise OrderError("Pickup time must be a valid time (HH:MM).")
     if pickup_place not in PICKUP_PLACES:
         raise OrderError("Please choose one of the available pickup points.")
-    return student_name, pickup_time, pickup_place
+    if payment_method not in PAYMENT_METHODS:
+        raise OrderError("Please choose a valid payment method.")
+    if len(notes) > MAX_NOTES_LENGTH:
+        raise OrderError(f"Special instructions must be {MAX_NOTES_LENGTH} characters or fewer.")
+    return student_name, pickup_time, pickup_place, payment_method, notes
 
 
 def parse_cart(cart):
@@ -158,12 +269,14 @@ def load_menu_items(db, quantities):
 
 
 def save_order(db, details, quantities, by_id):
-    student_name, pickup_time, pickup_place = details
+    student_name, pickup_time, pickup_place, payment_method, notes = details
     total = sum(by_id[i]["price"] * qty for i, qty in quantities.items())
+    tracking_token = secrets.token_urlsafe(24)
     cursor = db.execute(
-        """INSERT INTO orders (student_name, pickup_time, pickup_place, total)
-           VALUES (?, ?, ?, ?)""",
-        (student_name, pickup_time, pickup_place, total),
+        """INSERT INTO orders
+           (student_name, pickup_time, pickup_place, payment_method, notes, total, tracking_token)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        (student_name, pickup_time, pickup_place, payment_method, notes, total, tracking_token),
     )
     order_id = cursor.lastrowid
     db.executemany(
@@ -175,7 +288,7 @@ def save_order(db, details, quantities, by_id):
             for i, qty in quantities.items()
         ],
     )
-    return order_id, round(total, 2)
+    return order_id, round(total, 2), tracking_token
 
 
 # --------------------------------------------------------------------------
@@ -194,8 +307,7 @@ def kitchen_page():
 @app.get("/api/menu")
 def menu():
     with get_db() as db:
-        rows = db.execute("SELECT * FROM menu_items ORDER BY id").fetchall()
-    return jsonify([dict(row) for row in rows])
+        return jsonify(menu_service.list_items(db))
 
 
 @app.post("/api/orders")
@@ -204,45 +316,43 @@ def create_order():
     if not isinstance(data, dict):
         return jsonify(error="Invalid request."), 400
     try:
-        details = parse_pickup_details(data)
-        quantities = parse_cart(data.get("items", []))
         with get_db() as db:
-            by_id = load_menu_items(db, quantities)
-            order_id, total = save_order(db, details, quantities, by_id)
+            order_id, total, tracking_token = order_service.create(db, data)
     except OrderError as error:
         return jsonify(error=error.message), error.status
-    return jsonify(message="Order placed successfully.", order_id=order_id, total=total), 201
+    return jsonify(
+        message="Order placed successfully.",
+        order_id=order_id,
+        total=total,
+        tracking_token=tracking_token,
+    ), 201
 
 
 @app.get("/api/orders")
 def list_orders():
     with get_db() as db:
-        orders = db.execute("SELECT * FROM orders ORDER BY id DESC").fetchall()
-        items = db.execute(
-            "SELECT order_id, item_name, quantity, unit_price FROM order_items ORDER BY id"
-        ).fetchall()
-    items_by_order = {}
-    for item in items:
-        items_by_order.setdefault(item["order_id"], []).append(
-            {k: item[k] for k in ("item_name", "quantity", "unit_price")}
-        )
-    return jsonify(
-        [{**dict(order), "items": items_by_order.get(order["id"], [])} for order in orders]
-    )
+        return jsonify(order_service.list(db))
+
+
+@app.get("/api/orders/track/<string:tracking_token>")
+def track_order(tracking_token):
+    with get_db() as db:
+        try:
+            order = order_service.track(db, tracking_token)
+        except OrderError as error:
+            return jsonify(error=error.message), error.status
+    return jsonify(order)
 
 
 @app.patch("/api/orders/<int:order_id>/status")
 def update_order_status(order_id):
     data = request.get_json(silent=True) or {}
     status = data.get("status")
-    if status not in KITCHEN_STATUSES:
-        return jsonify(error="Choose " + ", ".join(KITCHEN_STATUSES) + "."), 400
-    with get_db() as db:
-        cursor = db.execute(
-            "UPDATE orders SET status = ? WHERE id = ?", (status, order_id)
-        )
-        if cursor.rowcount == 0:
-            return jsonify(error="Order not found."), 404
+    try:
+        with get_db() as db:
+            order_service.update_status(db, order_id, status)
+    except OrderError as error:
+        return jsonify(error=error.message), error.status
     return jsonify(message="Order status updated.", status=status)
 
 
@@ -253,10 +363,7 @@ def update_availability(item_id):
     if not isinstance(available, bool):
         return jsonify(error="Availability must be true or false."), 400
     with get_db() as db:
-        cursor = db.execute(
-            "UPDATE menu_items SET available = ? WHERE id = ?",
-            (int(available), item_id),
-        )
+        cursor = menu_service.update_availability(db, item_id, available)
         if cursor.rowcount == 0:
             return jsonify(error="Menu item not found."), 404
     return jsonify(message="Availability updated.")
