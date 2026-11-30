@@ -2,46 +2,67 @@
 {% block title %}BreadFast | Order ahead{% endblock %}
 {% block content %}
 <section class="hero">
-  <div>
+  <div class="hero-content">
+    <div class="hero-badge"><span></span> Campus dining, made easy</div>
     <p class="eyebrow">YOUR CAMPUS CAFETERIA</p>
-    <h1>Good food.<br><span>No waiting.</span></h1>
-    <p class="hero-copy">Order your favorites before the break starts. Pick them up when you're ready.</p>
-    <a class="button button-light" href="#menu">Explore the menu</a>
+    <h1>Good food.<br><span>Ready when you are.</span></h1>
+    <p class="hero-copy">Skip the queue and order your cafeteria favorites ahead of time.</p>
+    <div class="hero-actions"><a class="button button-light" href="#menu">Explore the menu <span class="button-arrow">↗</span></a><span class="hero-note">● &nbsp;Freshly prepared · Pick up on campus</span></div>
   </div>
-  <div class="hero-art" aria-hidden="true">🥪</div>
+  <div class="hero-visual" aria-hidden="true">
+    <div class="hero-glow"></div><div class="hero-art"><img src="{{ url_for('static', filename='images/menu/chicken-sandwich.jpg') }}" alt=""><small>MADE FRESH · ON CAMPUS</small></div>
+    <div class="floating-card floating-card-top"><strong>Today's pick</strong><span>Chicken sandwich</span></div>
+    <div class="floating-card floating-card-bottom"><span class="mini-check">✓</span><span><strong>Easy pickup</strong><small>Order ahead, skip the line</small></span></div>
+  </div>
 </section>
 
 <section class="section" id="menu">
-  <div class="section-heading">
-    <div><p class="eyebrow">FRESH FROM THE CAFETERIA</p><h2>Today's menu</h2></div>
-    <span class="muted">Choose your favorites</span>
+  <div class="menu-layout">
+    <aside class="menu-sidebar" aria-label="Menu categories">
+      <div class="sidebar-card category-card">
+        <div class="sidebar-heading"><strong>Categories</strong><span id="category-count">6 items</span></div>
+        <div id="category-filters" class="filter-list"></div>
+      </div>
+      <div class="sidebar-card pickup-card">
+        <span class="pickup-icon">◷</span>
+        <strong>Campus pickup</strong>
+        <p>Order ahead and collect fresh food between classes.</p>
+        <small>Ready in around 8 minutes</small>
+      </div>
+    </aside>
+    <div class="menu-content">
+      <div class="section-heading">
+        <div><p class="eyebrow">FRESH FROM THE CAFETERIA</p><h2>Student menu<span class="sr-only">Today's menu</span></h2><p class="section-intro">Freshly prepared sandwiches, crisp sides, and chilled drinks ready between classes.</p></div>
+        <span class="muted" id="menu-count">Choose your favorites</span>
+      </div>
+      <div class="menu-tools">
+        <label class="search-field"><span class="sr-only">Search menu</span><input id="menu-search" type="search" placeholder="Search sandwiches, fries, drinks..." autocomplete="off"></label>
+        <label class="availability-toggle"><input id="available-only" type="checkbox"><span>Available only</span></label>
+      </div>
+      <div id="menu-grid" class="menu-grid"><p>Loading menu...</p></div>
+    </div>
   </div>
-  <div id="menu-grid" class="menu-grid"><p>Loading menu...</p></div>
 </section>
 
-<section class="checkout-layout section">
+<section class="section tracking-panel" id="order-tracking" hidden>
   <div class="panel">
-    <p class="eyebrow">YOUR ORDER</p><h2>Your cart</h2>
-    <div id="cart-items"><p class="muted">Your cart is empty.</p></div>
-    <div class="total-row"><strong>Total</strong><strong id="cart-total">EGP 0.00</strong></div>
+    <div class="section-heading">
+      <div><p class="eyebrow">ORDER TRACKING</p><h2>Follow your order</h2></div>
+      <button class="button button-outline" id="refresh-tracking" type="button">Refresh</button>
+    </div>
+    <p id="tracking-message" class="message" role="status"></p>
+    <div id="tracking-details"></div>
+    <ol class="status-tracker" id="status-tracker">
+      <li data-status="Placed">Order placed</li><li data-status="Preparing">Preparing</li>
+      <li data-status="Ready">Ready at counter</li><li data-status="Completed">Picked up</li>
+    </ol>
   </div>
-  <form class="panel checkout-form" id="checkout-form">
-    <p class="eyebrow">ALMOST THERE</p><h2>Pickup details</h2>
-    <label>Student name<input name="student_name" required maxlength="80" placeholder="Your name"></label>
-    <label>Pickup time<input name="pickup_time" type="time" required></label>
-    <label>Pickup place
-      <select name="pickup_place" required>
-        <option value="">Choose a pickup point</option>
-        {% for place in pickup_places %}<option>{{ place }}</option>{% endfor %}
-      </select>
-    </label>
-    <button class="button button-primary" type="submit">Place order</button>
-    <p id="checkout-message" class="message" role="status"></p>
-  </form>
 </section>
+
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/menu.js') }}"></script>
 <script src="{{ url_for('static', filename='js/cart.js') }}"></script>
 <script src="{{ url_for('static', filename='js/checkout.js') }}"></script>
+<script src="{{ url_for('static', filename='js/tracking.js') }}"></script>
 {% endblock %}
