@@ -3,11 +3,12 @@
 {% block content %}
 <section class="dashboard-heading">
   <p class="eyebrow">STAFF WORKSPACE</p>
-  <h1>Kitchen dashboard</h1>
-  <p class="muted">Review incoming orders and keep pickup status up to date.</p>
+  <h1>Kitchen queue</h1>
+  <p class="muted">Review incoming student pickup orders and advance preparation status in one tap.</p>
+  <div class="dashboard-stats"><span><strong id="active-count">0</strong> active orders</span><span id="last-updated">Not updated yet</span></div>
 </section>
 <section class="section">
-  <div class="section-heading"><h2>Incoming orders</h2><button class="button button-outline" id="refresh-orders">Refresh</button></div>
+  <div class="section-heading"><h2>Incoming orders</h2><div class="dashboard-tools"><select id="status-filter" aria-label="Filter orders"><option value="all">All statuses</option><option>Placed</option><option>Preparing</option><option>Ready</option><option>Completed</option></select><button class="button button-outline" id="refresh-orders">Refresh</button></div></div>
   <div id="orders-list" class="orders-list"><p>Loading orders...</p></div>
 </section>
 {% endblock %}
