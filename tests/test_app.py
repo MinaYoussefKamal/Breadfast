@@ -50,11 +50,78 @@ def test_order_can_be_created_and_listed(client):
     assert response.status_code == 201
     body = response.get_json()
     assert body["total"] == round(item["price"] * 2, 2)
+    assert body["tracking_token"]
 
     orders = client.get("/api/orders").get_json()
     assert orders[0]["id"] == body["order_id"]
     assert orders[0]["status"] == "Placed"
     assert orders[0]["items"][0]["quantity"] == 2
+    tracked = client.get(f"/api/orders/track/{body['tracking_token']}")
+    assert tracked.status_code == 200
+    assert tracked.get_json()["id"] == body["order_id"]
+    assert "tracking_token" not in tracked.get_json()
+
+
+def test_order_tracking_requires_a_valid_token(client):
+    response = client.get("/api/orders/track/not-a-real-token")
+    assert response.status_code == 404
+
+
+def test_order_accepts_supported_payment_method_and_rejects_unknown(client):
+    item = first_available_item(client)
+    order = valid_order(item["id"], payment_method="Campus card")
+    response = client.post("/api/orders", json=order)
+    assert response.status_code == 201
+    assert client.get("/api/orders").get_json()[0]["payment_method"] == "Campus card"
+    invalid = client.post("/api/orders", json=valid_order(item["id"], payment_method="Online payment"))
+    assert invalid.status_code == 400
+
+
+def test_order_notes_are_available_to_kitchen_and_customer_tracking(client):
+    item = first_available_item(client)
+    response = client.post(
+        "/api/orders",
+        json=valid_order(item["id"], notes="No mayo, extra napkins."),
+    )
+    assert response.status_code == 201
+    order_id = response.get_json()["order_id"]
+    token = response.get_json()["tracking_token"]
+
+    kitchen_order = next(
+        order for order in client.get("/api/orders").get_json()
+        if order["id"] == order_id
+    )
+    tracked_order = client.get(f"/api/orders/track/{token}").get_json()
+    assert kitchen_order["notes"] == "No mayo, extra napkins."
+    assert tracked_order["notes"] == "No mayo, extra napkins."
+
+
+def test_order_rejects_overlong_special_instructions(client):
+    item = first_available_item(client)
+    response = client.post(
+        "/api/orders",
+        json=valid_order(item["id"], notes="x" * (cafeteria.MAX_NOTES_LENGTH + 1)),
+    )
+    assert response.status_code == 400
+
+
+def test_order_ignores_client_supplied_price_and_total(client):
+    item = first_available_item(client)
+    response = client.post(
+        "/api/orders",
+        json=valid_order(item["id"], price=0, total=0, items=[{"id": item["id"], "quantity": 2, "price": 0}]),
+    )
+    assert response.status_code == 201
+    assert response.get_json()["total"] == round(item["price"] * 2, 2)
+
+
+def test_order_service_lists_items_for_each_order(client):
+    item = first_available_item(client)
+    first = client.post("/api/orders", json=valid_order(item["id"])).get_json()["order_id"]
+    second = client.post("/api/orders", json=valid_order(item["id"], student_name="Second Student")).get_json()["order_id"]
+    orders = {order["id"]: order for order in client.get("/api/orders").get_json()}
+    assert orders[first]["items"][0]["item_name"] == item["name"]
+    assert orders[second]["student_name"] == "Second Student"
 
 
 def test_duplicate_cart_lines_are_merged(client):
