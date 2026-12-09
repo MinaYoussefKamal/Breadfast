@@ -1,6 +1,5 @@
 # BreadFast — 5-member file ownership
 
-Each member has a separate folder under `team_members/` containing their assigned files and a README. The complete runnable application remains in the project root. These folders are handoff copies/reference contributions; merge edits into the matching root paths, not by running the files from the member folders.
 
 | Member | Jira story / responsibility | Owned files in the complete app |
 |---|---|---|
@@ -16,8 +15,7 @@ Each member has a separate folder under `team_members/` containing their assigne
 - Kitchen: `GET /api/orders` returns the order queue; `PATCH /api/orders/<id>/status` updates status.
 - `common.js` is loaded on every page (from `base.html`) and provides `window.BreadFast.escapeHtml` and `money`. Student scripts then load in this order: `menu.js`, `cart.js`, `checkout.js`; `menu.js` stores `window.BreadFast.menuItems`, which cart and checkout use.
 
-## Git workflow
-Each person should create a branch, commit only their owned files, push it, and open a pull request to `main`. Member 5 reviews integration and runs the tests after merges. Avoid having two people edit the same file at the same time.
+
 
 ## Run the full application
 Double-click `run.command` (macOS/Linux) or `run.bat` (Windows); see `README.md`. Run tests with `python -m pytest -q`.
