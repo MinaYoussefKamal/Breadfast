@@ -9,11 +9,11 @@
 
 ## 3. Epic completion checklist
 
-| Epic | Child stories |
-|---|---|
-| SCRUM-9 — Menu & Availability | SCRUM-5, 6, 7, 8 |
-| SCRUM-15 — Cart & Checkout | SCRUM-11, 12, 13, 14 |
-| SCRUM-10 — Kitchen Workflow Board | SCRUM-16, 17, 18 |
+| Epic                                      | Child stories        |
+|-------------------------------------------|----------------------|
+| SCRUM-9 — Menu & Availability             | SCRUM-5, 6, 7, 8     |
+| SCRUM-15 — Cart & Checkout                | SCRUM-11, 12, 13, 14 |
+| SCRUM-10 — Kitchen Workflow Board         | SCRUM-16, 17, 18     |
 | SCRUM-23 — Student Order Status & History | SCRUM-19, 20, 21, 22 |
 
 
