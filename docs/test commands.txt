@@ -1,0 +1,4 @@
+ruff check
+python -m pytest -q
+pytest --cov=app --cov-fail-under=80
+behave features/

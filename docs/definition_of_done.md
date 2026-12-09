@@ -1,9 +1,10 @@
 # Definition of Done
-- Acceptance criteria reviewed and accepted by Product Owner.
-- Implementation reviewed in a pull request and merged.
-- Existing regression tests and new pytest/Behave scenarios pass.
-- Ruff passes and measured `app` coverage is at least 80%.
-- Student and kitchen UI flows verified in a browser.
-- Capacity, stock, checkout price calculation, transitions and cancellation verified.
-- README/API docs updated; CI green; no secrets or real student data committed.
-- Deployment health verified and demo limitations disclosed.
+
+A story is done when its Given-When-Then acceptance criteria are demonstrated; the API validates inputs and returns documented status codes; student and kitchen interfaces expose the behavior; totals and stock are computed server-side; regression and BDD tests pass; code passes Ruff; documentation is updated; and changes are committed and reviewed. Deployment must start with Gunicorn and return HTTP 200 from `/health`.
+
+## Release checks
+- Menu availability, specials, CRUD, and stock behavior verified.
+- Cart quantities, slot capacity, cancellation/stock restoration, and server-side pricing verified.
+- Kitchen status transitions and collection verified.
+- Tracking, email history, notifications, and loyalty verified.
+- CI, deployment configuration, README, and demo script reviewed.

@@ -1,8 +1,6 @@
-# AI assistance log
+# AI Assistance Log
 
-| Date | Assistance | Human verification required |
-|---|---|---|
-| 2026-12-09 | Adapted the requested stories to the uploaded BreadFast UI and original Flask service structure | Review every diff, run original/new tests and verify in browser |
-| 2026-12-09 | Prepared Gherkin, CI, deployment and evaluation documentation | Run CI and update Jira/LMS with actual team evidence |
-
-This is a draft record. Team members should append their own actual use and verification; generated code is not proof of accepted requirements.
+- Used an AI assistant to inspect the supplied requirements and existing Flask/SQLite implementation.
+- Assistance was used to draft route extensions, schema migrations, client-side UI updates, test scenarios, CI/deployment files, and project documentation.
+- Team members must review generated changes, run the tests and lint checks locally, verify every acceptance criterion, and record any corrections made.
+- No AI-generated feedback is represented as real user research; the feedback file explicitly marks its sample entries.

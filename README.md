@@ -1,104 +1,194 @@
-# BreadFast — Cafeteria Pre-Order Website (Sprint 1)
+# BreadFast — Cafeteria Pre-Order Application
 
-A Flask + SQLite full-stack prototype: a student ordering page and a kitchen dashboard.
+A Flask and SQLite cafeteria pre-order application with a student ordering experience and a kitchen/manager dashboard. The final integrated version preserves the original BreadFast interface while adding inventory, pickup-slot capacity, loyalty rewards, order tracking, notifications, and kitchen menu management.
 
-## Quick start (one step)
+> **Project status:** The application code, automated test suites, CI workflow, and Render deployment configuration are included. A passing full test run, browser acceptance review, and successful live deployment have **not** yet been verified; see [Verification status](docs/verification_status.md).
 
-| Your system | Do this |
+## Features
+
+### Student experience
+- Browse the menu, search items, filter categories, and view daily specials.
+- Unavailable and out-of-stock items are hidden from the normal student menu.
+- Add items to a browser-persisted cart; the cart is cleared after a successful order.
+- Select an available pickup time and pickup point, choose a supported payment option, and add special instructions.
+- Receive a private tracking token and follow order status.
+- Look up order history and saved status notifications using the email entered at checkout.
+- View pickup-slot occupancy, remaining capacity, utilization, and the busiest slot.
+
+### Kitchen and menu management
+- View and filter incoming orders.
+- Move orders through `Placed → Preparing → Ready → Completed` using the required sequence.
+- Cancel an order only while it is `Placed`; cancellation restores item stock and releases the slot capacity.
+- Add, edit, and soft-delete menu items; update stock, availability, and daily-special flags.
+- View pickup-slot statistics.
+
+### Server-side rules
+- The server reads item prices from SQLite and calculates order totals; client-submitted prices/totals are not trusted.
+- A single item may be ordered in quantities from 1 to 20 per order.
+- Orders are rejected if an item is unavailable, out of stock, or has insufficient stock.
+- Each pickup-time slot has a capacity of 30 **items** (not 30 orders).
+- A 15% loyalty discount is applied on every third non-cancelled order for the same normalized email address, only when the student opts in.
+- Supported payment selections are `Pay at counter` and `Campus card`; the app does not process payments.
+- Student name is limited to 80 characters and special instructions to 240 characters.
+
+## Quick start
+
+### One-click launch
+
+| Operating system | Start the application |
 |---|---|
-| **macOS / Linux** | Double-click `run.command` (or run `./run.command` in a terminal) |
-| **Windows** | Double-click `run.bat` |
+| Windows | Double-click `run.bat` |
+| macOS / Linux | Double-click `run.command`, or run `./run.command` in a terminal |
 
-The first run creates a virtual environment and installs Flask automatically; later runs start instantly. Your browser opens by itself, and the terminal prints the addresses:
+The launcher creates `.venv`, installs the packages in `requirements.txt`, and starts the Flask app. Python 3.10 or newer is required. The browser is opened automatically by the launchers.
 
-- Student site: <http://127.0.0.1:5000>
-- Kitchen dashboard: <http://127.0.0.1:5000/kitchen>
+The terminal prints the local addresses:
 
-If port 5000 is busy (macOS uses it for AirPlay Receiver), BreadFast automatically picks the next free port and prints the address. Stop the server with `Ctrl+C`. The SQLite database (`cafeteria.db`) is created on first run; delete it to reset all data.
+- Student website: `http://127.0.0.1:5000`
+- Kitchen dashboard: `http://127.0.0.1:5000/kitchen`
 
-> macOS says "cannot be opened"? Run `chmod +x run.command` once, or just use `bash run.command`.
+If port 5000 is already occupied, the local launcher searches the next available port and prints the address it selected. Stop the server with `Ctrl+C`. The SQLite database is created as `cafeteria.db` in the project directory on first run. Delete that file while the app is stopped to reset local demonstration data.
 
-### Manual start (if you prefer)
+### Manual setup
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python -m venv .venv
+
+# macOS / Linux
+source .venv/bin/activate
+
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+
+python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 python app.py
 ```
 
-Requires Python 3.10 or newer.
+To open the app manually, visit the local addresses printed in the terminal. The app binds to `127.0.0.1` when started with `python app.py`.
 
-## Run tests
+## Tests and quality checks
+
+Install the development dependencies:
 
 ```bash
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-python -m pytest -q
+python -m pip install -r requirements-dev.txt
 ```
 
-Tests use a temporary database, so they never touch your real orders.
+Run the checks from the repository root (the directory containing `app.py`):
 
-## Features mapped to Jira
-
-| Jira story | Feature | Implementation |
-|---|---|---|
-| SCRUM-6 | View menu and availability | `/` and `GET /api/menu` (`static/js/menu.js`) |
-| SCRUM-11 | Add items to cart | Searchable menu and persistent browser cart in `static/js/cart.js` |
-| SCRUM-12 | Select pickup time/place and place order | Validated checkout form (`static/js/checkout.js`) and `POST /api/orders` with private tracking token |
-| SCRUM-16 | Kitchen incoming orders queue | Filterable dashboard, `GET /api/orders`, `PATCH /api/orders/<id>/status` |
-
-## Project layout
-
-```
-app.py                  Flask routes, validation, SQLite, menu/order services
-templates/              base.html, index.html (student), kitchen.html
-static/js/              common.js (shared helpers), menu.js, cart.js, checkout.js, tracking.js, kitchen.js
-static/css/style.css    Shared styles
-tests/test_app.py       Automated tests
-run.command / run.bat   One-click launchers
-docs/lab6/              Lab 6 code-smells notes
-team_members/           Per-member handoff copies (see TEAM_SPLIT.md)
-```
-
-## Order rules enforced by the API
-
-- Name (max 80 chars), a valid `HH:MM` pickup time, and one of the listed pickup points are required.
-- 1–20 of any single item; unavailable or unknown items are rejected.
-- New orders start as `Placed`; the kitchen moves them to `Preparing`, `Ready`, then `Completed`.
-- Menu search and category filters use the live menu API; no duplicate product data is kept in the browser.
-- Cart contents persist in `localStorage` and are cleared after a successful order.
-- Prices and totals are always read from SQLite and calculated on the server.
-- Customer tracking uses `GET /api/orders/track/<tracking_token>` and polls every seven seconds until completion.
-- Product artwork is served locally from `static/images/menu/`.
-
-## Prototype limitations
-
-This is a local demonstration app, not deployed online. It does not include student/staff login, payment, real-time push updates, admin authentication, or validation of pickup times against configured cafeteria slots. The kitchen dashboard is not access-controlled. Add those only if they are part of your actual acceptance criteria.
-
-## Final Agile evaluation update — UI-preserving integration
-
-The final story update retains the existing BreadFast visual design: cream background, terracotta brand color, hero section, category sidebar, food cards, cart drawer, pickup chips, tracking panel and kitchen queue. New controls are added inside the same visual language rather than replacing the interface.
-
-### Added stories
-- Menu management: `POST/PATCH/DELETE /api/menu`, availability endpoint, stock and daily-special controls on `/kitchen`.
-- Student menu: unavailable/zero-stock items are hidden in the browser by default; manager API view uses `?include_unavailable=true`; specials use `?special=true`.
-- Cart and checkout: original localStorage cart remains; server enforces item quantity, stock, and slot capacity.
-- Checkout: student email and optional loyalty reward; server calculates all prices and discounts.
-- Kitchen: status queue, progression, collection, cancellation, menu management and slot stats.
-- Student: tracking, email-filtered order history, status notifications and pickup-slot stats.
-- `/health`, Gherkin, pytest additions, CI and Render/Procfile deployment configuration.
-
-### API notes
-`GET /api/menu` retains the legacy all-items response for compatibility with the original test suite. The student UI filters unavailable/zero-stock items by default. Kitchen/manager code explicitly requests `?include_unavailable=true`; API callers can request the student-filtered set with `?include_unavailable=false`. This is intentional compatibility behavior.
-
-Pickup capacity is 30 items per HH:MM slot. The original schema has no service-date column, so the current implementation models one service day. Loyalty is 15% on every third non-cancelled order for the same normalized email when the student opts in. Email is a lookup key, not authenticated identity. This prototype has no authentication or payment processing; use synthetic data and do not expose it publicly with real student data.
-
-### Quality checks
 ```bash
-pip install -r requirements-dev.txt
 ruff check
+python -m pytest -q
 pytest --cov=app --cov-fail-under=80
 behave features/
 ```
 
-Review the original `tests/test_app.py`: its legacy test that moves a Placed order directly to Ready conflicts with the required strict `Placed -> Preparing -> Ready -> Completed` progression. The new implementation correctly rejects that skipped transition with HTTP 409. Update that test's expectation/steps to the accepted story rather than weakening the business rule. Full tests and coverage must be run in the original development environment before release.
+The pytest fixtures use temporary SQLite databases. The Behave scenarios also create a temporary database for each scenario. The GitHub Actions workflow runs Ruff, pytest with the 80% coverage threshold, and Behave on pushes and pull requests.
+
+**Do not report these checks as passing until they have actually completed successfully in the team's environment or GitHub Actions.** Current verification results and outstanding checks are recorded in [docs/verification_status.md](docs/verification_status.md).
+
+## Jira story coverage
+
+The implementation and acceptance scenarios are documented for SCRUM-5 through SCRUM-24 in [docs/jira_and_evaluation.md](docs/jira_and_evaluation.md). The table below summarizes the main functional areas; Jira issue status, estimates, sprint dates, Product Owner acceptance, burndown, and velocity must be updated from the team's actual Jira board.
+
+| Jira stories | Scope |
+|---|---|
+| SCRUM-5 | Kitchen menu management, stock, availability, and daily-special controls |
+| SCRUM-6–8 | Student menu, availability filtering, and daily specials |
+| SCRUM-9 | Menu epic review / acceptance |
+| SCRUM-10–12 | Order queue, persistent cart, checkout, and order creation |
+| SCRUM-13–15 | Pickup-slot capacity, loyalty reward, and checkout epic review |
+| SCRUM-16–18 | Kitchen filtering, sequential status progression, and collection |
+| SCRUM-19–22 | Private-token tracking, email-based history, cancellation, and notifications |
+| SCRUM-23–24 | Tracking/history epic review and pickup-slot statistics |
+
+## API reference
+
+All endpoints are served by the Flask application. JSON request bodies are expected for write operations.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/` | Student menu and ordering page |
+| `GET` | `/kitchen` | Kitchen and menu-management dashboard |
+| `GET` | `/health` | Database-backed health check (`200` when healthy) |
+| `GET` | `/api/menu` | List active, available, in-stock menu items |
+| `GET` | `/api/menu?include_unavailable=true` | Include unavailable and out-of-stock items for management |
+| `GET` | `/api/menu?special=true` | List available daily specials |
+| `POST` | `/api/menu` | Create a menu item |
+| `PATCH` | `/api/menu/<item_id>` | Edit menu fields, stock, availability, or special flag |
+| `PATCH` | `/api/menu/<item_id>/availability` | Update availability |
+| `DELETE` | `/api/menu/<item_id>` | Soft-delete a menu item |
+| `POST` | `/api/orders` | Validate and place an order; returns its tracking token |
+| `GET` | `/api/orders` | List kitchen orders; optional `status` or `email` query filter |
+| `GET` | `/api/orders/track/<tracking_token>` | Retrieve a tracked order without exposing its token in the response |
+| `PATCH` | `/api/orders/<order_id>/status` | Advance an order to the next valid kitchen status |
+| `POST` | `/api/orders/<order_id>/collect` | Collect a `Ready` order and mark it `Completed` |
+| `POST` | `/api/orders/<order_id>/cancel` | Cancel an order that is still `Placed` |
+| `GET` | `/api/notifications?email=<email>` | List notifications for orders associated with an email |
+| `GET` | `/api/notifications?tracking_token=<token>` | List notifications for a tracked order |
+| `GET` | `/api/slots` or `/api/slots/stats` | Return slot occupancy and busiest-slot statistics |
+
+### Important API behavior
+
+- `GET /api/menu` filters out unavailable and zero-stock items by default. Use `include_unavailable=true` for the management view. Deleted items are excluded.
+- The menu's daily-special filter applies to the available student menu.
+- Order creation returns HTTP `201` on success. Invalid input generally returns `400`; unavailable stock, insufficient stock, and full pickup slots return `409`.
+- Invalid order-status transitions and attempts to cancel an order after it has left `Placed` are rejected with HTTP `409`.
+- The normal pickup slots are offered every 30 minutes from 09:00 through 16:00 (last slot 16:00). The API also reports any already-booked times.
+
+## Data and prototype limitations
+
+- Pickup capacity is grouped by `HH:MM` only. The current schema has no service-date field, so it models one service day; it is not a multi-day booking calendar.
+- Loyalty is based on the lifetime count of non-cancelled orders for a normalized email address; there is no account identity or authenticated student profile.
+- Email is a lookup key, not proof of identity. Order history and notifications queried by email are therefore not private authentication features.
+- There is no student/staff login, role-based authorization, or authentication on the kitchen/menu-management API. Do not expose the prototype publicly with real student data.
+- The payment choice is recorded as an order preference only. No card processing, online payment, or payment gateway is implemented.
+- Notifications are stored in the database and shown in the app; there is no email/SMS delivery or real-time push service.
+- The application has no production security hardening, rate limiting, or multi-tenant isolation.
+- The Render configuration is provided as a deployment starting point. Its presence does not mean a live service has been deployed or verified.
+
+Use synthetic student data for demonstrations.
+
+## Project structure
+
+```text
+.
+├── app.py                         Flask routes, SQLite schema/migrations, and services
+├── templates/                     Student, kitchen, and shared page templates
+├── static/
+│   ├── css/style.css              Application styling
+│   ├── js/                        Menu, cart, checkout, tracking, kitchen logic
+│   └── images/menu/               Local menu artwork
+├── tests/                         Pytest regression and final-story tests
+├── features/                      Gherkin feature and Behave step definitions
+├── docs/                          DoD, Jira handoff, retrospective, feedback, AI and verification logs
+├── team_members/                  Per-member handoff/reference copies
+├── .github/workflows/ci.yml       GitHub Actions quality workflow
+├── requirements.txt               Runtime/local-launch dependencies
+├── requirements-dev.txt           Development, coverage, lint, BDD, and Gunicorn dependencies
+├── pytest.ini                     Pytest configuration
+├── ruff.toml                      Ruff configuration
+├── Procfile                       Gunicorn process declaration
+├── render.yaml                    Render deployment configuration
+├── run.bat                        Windows launcher
+└── run.command                    macOS/Linux launcher
+```
+
+The runnable integrated application is in the repository root. The `team_members/` folders are handoff/reference copies; make and test integrated changes in the root application, not by launching the member copies.
+
+## Deployment configuration
+
+The repository includes `render.yaml` and a `Procfile`. The Render configuration installs `requirements-dev.txt`, starts Gunicorn, uses `/health` as its health check, and configures a persistent disk path through `BREADFAST_DB_PATH`. Before treating deployment as complete, deploy it in the team's Render account, confirm the service and persistent disk settings, test `/health`, and perform student and kitchen smoke tests. Keep secrets and real student information out of the repository.
+
+## Team and evaluation handoff
+
+- [Definition of Done](docs/definition_of_done.md)
+- [Jira stories and evaluation/demo plan](docs/jira_and_evaluation.md)
+- [Sprint 4 retrospective template](docs/sprint4_retrospective.md)
+- [User feedback collection sheet](docs/user_feedback.md)
+- [AI assistance log](docs/ai_log.md)
+- [Verification status](docs/verification_status.md)
+- [Team file ownership and integration notes](TEAM_SPLIT.md)
+
+Retrospective notes, user feedback, AI-use records, Jira metrics, Product Owner acceptance, and individual evaluation forms must be completed using the team's real evidence. Templates and planned demo steps are not evidence that those activities have already occurred.
