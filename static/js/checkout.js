@@ -21,6 +21,7 @@ if (checkoutForm && checkoutMessage) {
     timeChips.forEach(item => item.classList.remove("selected"));
   });
   applyPickupTime(timeChips.find(chip => chip.classList.contains("selected")) || timeChips[0]);
+  fetch('/api/slots').then(r=>r.json()).then(data=>{const wrap=document.querySelector('.pickup-time-options');if(!wrap)return;wrap.innerHTML=data.slots.filter(x=>x.remaining_capacity>0).map((slot,i)=>`<button type="button" class="time-chip ${i===0?'selected':''}" data-time="${slot.pickup_time}">${slot.pickup_time}<small>${slot.remaining_capacity} left</small></button>`).join('');const chips=[...wrap.querySelectorAll('.time-chip')];chips.forEach(chip=>chip.addEventListener('click',()=>{chips.forEach(x=>x.classList.toggle('selected',x===chip));pickupTimeInput.value=chip.dataset.time; if(customTimePicker)customTimePicker.value=chip.dataset.time;}));if(chips[0]){pickupTimeInput.value=chips[0].dataset.time;}}).catch(()=>{});
 
   const savedName = localStorage.getItem("breadfast-student-name");
   const savedPlace = localStorage.getItem("breadfast-pickup-place");
@@ -43,6 +44,8 @@ if (checkoutForm && checkoutMessage) {
     const formData = new FormData(formElement);
     const payload = {
       student_name: String(formData.get("student_name") || "").trim(),
+      student_email: String(formData.get("student_email") || "").trim(),
+      apply_loyalty: formData.get("apply_loyalty") === "on",
       pickup_time: formData.get("pickup_time"),
       pickup_place: formData.get("pickup_place"),
       payment_method: formData.get("payment_method"),
@@ -70,7 +73,7 @@ if (checkoutForm && checkoutMessage) {
         throw new Error("The server response was incomplete. Check the server terminal.");
       }
 
-      window.BreadFast.setMessage(checkoutMessage, `Order #${result.order_id} placed successfully. Total: ${window.BreadFast.money(result.total)}`, "success");
+      window.BreadFast.setMessage(checkoutMessage, `Order #${result.order_id} placed successfully. Total: ${window.BreadFast.money(result.total)}${result.discount ? ` · Loyalty saved ${window.BreadFast.money(result.discount)}` : ""}`, "success");
       if (result.tracking_token) {
         localStorage.setItem("breadfast-tracking-token", result.tracking_token);
         window.BreadFast.showTracking?.(result.tracking_token);

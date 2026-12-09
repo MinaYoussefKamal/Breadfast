@@ -37,11 +37,13 @@
       </div>
       <div class="menu-tools">
         <label class="search-field"><span class="sr-only">Search menu</span><input id="menu-search" type="search" placeholder="Search sandwiches, fries, drinks..." autocomplete="off"></label>
-        <label class="availability-toggle"><input id="available-only" type="checkbox"><span>Available only</span></label>
+        <label class="availability-toggle"><input id="available-only" type="checkbox" checked><span>Available only</span></label><label class="availability-toggle"><input id="special-only" type="checkbox"><span>Daily specials</span></label>
       </div>
       <div id="menu-grid" class="menu-grid"><p>Loading menu...</p></div>
     </div>
   </div>
+  <div class="panel slot-stat-panel"><p class="eyebrow">PICKUP AVAILABILITY</p><h2>Busy pickup slots</h2><div id="student-slot-stats" class="slot-stats">Loading pickup availability…</div></div>
+  <div class="panel history-panel"><p class="eyebrow">YOUR ORDERS</p><h2>Order history & notifications</h2><label>Email address<input id="history-email" type="email" placeholder="student@example.com"></label><button class="button button-outline" id="load-history" type="button">Load my orders</button><div id="student-history"></div><div id="student-notifications"></div></div>
 </section>
 
 <section class="section tracking-panel" id="order-tracking" hidden>
@@ -51,7 +53,7 @@
       <button class="button button-outline" id="refresh-tracking" type="button">Refresh</button>
     </div>
     <p id="tracking-message" class="message" role="status"></p>
-    <div id="tracking-details"></div>
+    <div id="tracking-details"></div><div id="tracking-notifications" class="tracking-notifications"></div>
     <ol class="status-tracker" id="status-tracker">
       <li data-status="Placed">Order placed</li><li data-status="Preparing">Preparing</li>
       <li data-status="Ready">Ready at counter</li><li data-status="Completed">Picked up</li>

@@ -7,7 +7,8 @@ const ACTION_LABELS = {
   Placed: "Start preparing",
   Preparing: "Mark ready for pickup",
   Ready: "Complete pickup",
-  Completed: "Picked up & archived"
+  Completed: "Picked up & archived",
+  Cancelled: "Cancelled"
 };
 
 function renderOrders() {
@@ -34,16 +35,15 @@ function renderOrders() {
       ${order.notes ? `<div class="kitchen-note"><strong>⚠ KITCHEN NOTE:</strong><p>${escapeHtml(order.notes)}</p></div>` : ""}
       <div class="order-actions">
         <label for="status-${order.id}">Update status</label>
-        <select id="status-${order.id}" data-order-id="${order.id}">
-          ${order.status === "Placed" ? '<option value="Placed" selected disabled>Placed (new)</option>' : ""}
-          ${KITCHEN_STATUSES.map(status => `<option value="${status}" ${order.status === status ? "selected" : ""}>${status}</option>`).join("")}
+        <select id="status-${order.id}" data-order-id="${order.id}" ${order.status === "Completed" || order.status === "Cancelled" ? "disabled" : ""}>
+          <option value="${({Placed:"Preparing",Preparing:"Ready",Ready:"Completed"})[order.status] || ""}" selected>${({Placed:"Preparing",Preparing:"Ready",Ready:"Completed"})[order.status] || "No further action"}</option>
         </select>
-        <button class="button button-primary update-status" data-id="${order.id}" ${order.status === "Completed" ? "disabled" : ""}>${ACTION_LABELS[order.status] || "Save"}</button>
+        <button class="button button-primary update-status" data-id="${order.id}" ${order.status === "Completed" || order.status === "Cancelled" ? "disabled" : ""}>${ACTION_LABELS[order.status] || "Save"}</button>
       </div>
+      ${order.status === "Placed" ? `<button class="button button-outline cancel-order" data-id="${order.id}">Cancel order</button>` : ""}
     </article>`).join("");
-  ordersList.querySelectorAll(".update-status").forEach(button => {
-    button.addEventListener("click", () => updateStatus(button));
-  });
+  ordersList.querySelectorAll(".update-status").forEach(button => button.addEventListener("click", () => updateStatus(button)));
+  ordersList.querySelectorAll('.cancel-order').forEach(button=>button.addEventListener('click',async()=>{const r=await fetch(`/api/orders/${button.dataset.id}/cancel`,{method:'POST'});if(r.ok)loadOrders();else alert((await r.json()).error)}));
 }
 
 async function loadOrders() {
@@ -80,3 +80,8 @@ async function updateStatus(button) {
 document.getElementById("refresh-orders").addEventListener("click", loadOrders);
 document.getElementById("status-filter").addEventListener("change", renderOrders);
 loadOrders();
+
+async function loadKitchenExtras(){try{const [menu,slots]=await Promise.all([fetch('/api/menu?include_unavailable=true').then(r=>r.json()),fetch('/api/slots/stats').then(r=>r.json())]);const root=document.getElementById('kitchen-menu-list');if(root)root.innerHTML=menu.map(i=>`<div class="menu-admin-row"><strong>${escapeHtml(i.name)}</strong><span>${Number(i.price).toFixed(2)} EGP</span><label>Stock <input type="number" min="0" value="${i.stock_qty}" data-stock="${i.id}"></label><label><input type="checkbox" data-available="${i.id}" ${i.available?'checked':''}> Available</label><label><input type="checkbox" data-special="${i.id}" ${i.is_special?'checked':''}> Special</label><button data-save="${i.id}" class="button button-outline">Save</button><button data-delete="${i.id}" class="button button-outline">Remove</button></div>`).join('');root?.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{const id=b.dataset.save;const payload={stock_qty:Number(root.querySelector(`[data-stock="${id}"]`).value),available:root.querySelector(`[data-available="${id}"]`).checked,is_special:root.querySelector(`[data-special="${id}"]`).checked};const r=await fetch(`/api/menu/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(r.ok)loadKitchenExtras();else alert((await r.json()).error)});root?.querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(confirm('Remove this menu item?')){await fetch(`/api/menu/${b.dataset.delete}`,{method:'DELETE'});loadKitchenExtras()}});const target=document.getElementById('kitchen-slot-stats');if(target)target.innerHTML=`<p class="muted">Busiest slot: ${slots.busiest_slot ? `${slots.busiest_slot.pickup_time} (${slots.busiest_slot.booked_items} items)` : "No bookings"}</p>`+slots.slots.map(x=>`<div class="slot-stat"><strong>${x.pickup_time}</strong><span>${x.booked_items}/${x.capacity} · ${x.utilization_pct}%</span><progress max="100" value="${x.utilization_pct}"></progress></div>`).join('');}catch(e){console.error(e)}}
+document.getElementById('add-menu-form')?.addEventListener('submit',async e=>{e.preventDefault();const d=new FormData(e.currentTarget);const r=await fetch('/api/menu',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(d))});if(r.ok){e.currentTarget.reset();loadKitchenExtras()}else alert((await r.json()).error)});loadKitchenExtras();
+
+setInterval(loadOrders, 7000);

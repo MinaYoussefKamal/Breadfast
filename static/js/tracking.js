@@ -33,7 +33,10 @@ async function loadTracking(token) {
     const result = await response.json().catch(() => null);
     if (!response.ok) throw new Error(result?.error || "Order tracking is unavailable.");
     renderTracking(result);
-    if (result.status === "Completed") {
+    const notes = await fetch(`/api/notifications?tracking_token=${encodeURIComponent(token)}`).then(r=>r.json()).catch(()=>[]);
+    const notificationBox = document.getElementById("tracking-notifications");
+    if (notificationBox) notificationBox.innerHTML = notes.map(n=>`<p>${window.BreadFast.escapeHtml(n.message)}</p>`).join("");
+    if (result.status === "Completed" || result.status === "Cancelled") {
       clearInterval(trackingTimer);
     }
   } catch (error) {
@@ -54,3 +57,6 @@ document.getElementById("refresh-tracking")?.addEventListener("click", () =>
 
 const savedTrackingToken = localStorage.getItem("breadfast-tracking-token");
 if (savedTrackingToken) window.BreadFast.showTracking(savedTrackingToken);
+
+async function loadStudentHistory(){const email=document.getElementById('history-email')?.value.trim();if(!email)return;try{const [orders,notes]=await Promise.all([fetch('/api/orders?email='+encodeURIComponent(email)).then(r=>r.json()),fetch('/api/notifications?email='+encodeURIComponent(email)).then(r=>r.json())]);const h=document.getElementById('student-history');if(h)h.innerHTML=orders.map(o=>`<div class="history-row"><strong>Order #${o.id}</strong><span>${o.status} · ${window.BreadFast.money(o.total)}</span></div>`).join('')||'<p>No orders found.</p>';const n=document.getElementById('student-notifications');if(n)n.innerHTML=notes.map(x=>`<p>${window.BreadFast.escapeHtml(x.message)}</p>`).join('')||'<p>No notifications.</p>';}catch(e){console.error(e)}}
+document.getElementById('load-history')?.addEventListener('click',loadStudentHistory);
