@@ -1,0 +1,6 @@
+line-length = 100
+target-version = "py311"
+exclude = ["team_members"]
+[lint]
+select = ["E", "F"]
+ignore = ["E501", "E701", "E702"]

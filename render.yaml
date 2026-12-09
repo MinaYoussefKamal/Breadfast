@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: breadfast-cafeteria
+    runtime: python
+    buildCommand: pip install -r requirements-dev.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: BREADFAST_DB_PATH
+        value: /var/data/cafeteria.db
+    disk:
+      name: breadfast-data
+      mountPath: /var/data
+      sizeGB: 1
