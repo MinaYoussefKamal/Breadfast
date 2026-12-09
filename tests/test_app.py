@@ -171,7 +171,7 @@ def test_order_rejects_unknown_item(client):
 
 
 def test_order_rejects_unavailable_item(client):
-    unavailable = next(i for i in client.get("/api/menu").get_json() if not i["available"])
+    unavailable = next(i for i in client.get("/api/menu?include_unavailable=true").get_json() if not i["available"])
     response = client.post("/api/orders", json=valid_order(unavailable["id"]))
     assert response.status_code == 409
 
@@ -179,6 +179,10 @@ def test_order_rejects_unavailable_item(client):
 def test_kitchen_can_update_status(client):
     item = first_available_item(client)
     order_id = client.post("/api/orders", json=valid_order(item["id"])).get_json()["order_id"]
+    skipped = client.patch(f"/api/orders/{order_id}/status", json={"status": "Ready"})
+    assert skipped.status_code == 409
+    preparing = client.patch(f"/api/orders/{order_id}/status", json={"status": "Preparing"})
+    assert preparing.status_code == 200
     response = client.patch(f"/api/orders/{order_id}/status", json={"status": "Ready"})
     assert response.status_code == 200
     assert client.get("/api/orders").get_json()[0]["status"] == "Ready"
@@ -192,7 +196,7 @@ def test_status_update_validation(client):
 def test_availability_update(client):
     item = first_available_item(client)
     assert client.patch(f"/api/menu/{item['id']}/availability", json={"available": False}).status_code == 200
-    menu = {i["id"]: i for i in client.get("/api/menu").get_json()}
+    menu = {i["id"]: i for i in client.get("/api/menu?include_unavailable=true").get_json()}
     assert menu[item["id"]]["available"] == 0
     assert client.patch(f"/api/menu/{item['id']}/availability", json={"available": "no"}).status_code == 400
     assert client.patch("/api/menu/9999/availability", json={"available": True}).status_code == 404
