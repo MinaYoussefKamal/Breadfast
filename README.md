@@ -74,3 +74,31 @@ team_members/           Per-member handoff copies (see TEAM_SPLIT.md)
 ## Prototype limitations
 
 This is a local demonstration app, not deployed online. It does not include student/staff login, payment, real-time push updates, admin authentication, or validation of pickup times against configured cafeteria slots. The kitchen dashboard is not access-controlled. Add those only if they are part of your actual acceptance criteria.
+
+## Final Agile evaluation update — UI-preserving integration
+
+The final story update retains the existing BreadFast visual design: cream background, terracotta brand color, hero section, category sidebar, food cards, cart drawer, pickup chips, tracking panel and kitchen queue. New controls are added inside the same visual language rather than replacing the interface.
+
+### Added stories
+- Menu management: `POST/PATCH/DELETE /api/menu`, availability endpoint, stock and daily-special controls on `/kitchen`.
+- Student menu: unavailable/zero-stock items are hidden in the browser by default; manager API view uses `?include_unavailable=true`; specials use `?special=true`.
+- Cart and checkout: original localStorage cart remains; server enforces item quantity, stock, and slot capacity.
+- Checkout: student email and optional loyalty reward; server calculates all prices and discounts.
+- Kitchen: status queue, progression, collection, cancellation, menu management and slot stats.
+- Student: tracking, email-filtered order history, status notifications and pickup-slot stats.
+- `/health`, Gherkin, pytest additions, CI and Render/Procfile deployment configuration.
+
+### API notes
+`GET /api/menu` retains the legacy all-items response for compatibility with the original test suite. The student UI filters unavailable/zero-stock items by default. Kitchen/manager code explicitly requests `?include_unavailable=true`; API callers can request the student-filtered set with `?include_unavailable=false`. This is intentional compatibility behavior.
+
+Pickup capacity is 30 items per HH:MM slot. The original schema has no service-date column, so the current implementation models one service day. Loyalty is 15% on every third non-cancelled order for the same normalized email when the student opts in. Email is a lookup key, not authenticated identity. This prototype has no authentication or payment processing; use synthetic data and do not expose it publicly with real student data.
+
+### Quality checks
+```bash
+pip install -r requirements-dev.txt
+ruff check
+pytest --cov=app --cov-fail-under=80
+behave features/
+```
+
+Review the original `tests/test_app.py`: its legacy test that moves a Placed order directly to Ready conflicts with the required strict `Placed -> Preparing -> Ready -> Completed` progression. The new implementation correctly rejects that skipped transition with HTTP 409. Update that test's expectation/steps to the accepted story rather than weakening the business rule. Full tests and coverage must be run in the original development environment before release.
