@@ -191,4 +191,3 @@ The repository includes `render.yaml` and a `Procfile`. The Render configuration
 - [Verification status](docs/verification_status.md)
 - [Team file ownership and integration notes](TEAM_SPLIT.md)
 
-Retrospective notes, user feedback, AI-use records, Jira metrics, Product Owner acceptance, and individual evaluation forms must be completed using the team's real evidence. Templates and planned demo steps are not evidence that those activities have already occurred.
